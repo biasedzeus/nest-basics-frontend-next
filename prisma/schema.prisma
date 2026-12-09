@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Stage {
+  SAVED
+  APPLIED
+  INTERVIEW
+  OFFER
+  CLOSED
+}
+
+enum EditStatus {
+  PENDING
+  ACCEPTED
+  SKIPPED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  createdAt    DateTime      @default(now())
+  resumes      Resume[]
+  applications Application[]
+}
+
+/// A CV as plain text, extracted once from the uploaded PDF or Word file.
+model Resume {
+  id           String        @id @default(cuid())
+  name         String
+  text         String
+  createdAt    DateTime      @default(now())
+  ownerId      String
+  owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  applications Application[]
+
+  @@index([ownerId])
+}
+
+/// One job the user is going for: the posting, the analysis and the letter.
+model Application {
+  id           String    @id @default(cuid())
+  role         String
+  company      String
+  location     String    @default("")
+  postingText  String
+  postingUrl   String    @default("")
+  stage        Stage     @default(SAVED)
+  /// Match of the untouched CV, 0-100. Accepted edits add their gain.
+  baseScore    Int       @default(0)
+  /// [{ label, level: "strong" | "weak" | "missing" }]
+  requirements Json      @default("[]")
+  /// Posting keywords the CV never mentions.
+  missing      Json      @default("[]")
+  /// "groq" or "demo" (keyword matcher, no API key).
+  analysedBy   String    @default("")
+  /// Snapshot of the CV text the analysis ran on.
+  resumeText   String
+  letter       String    @default("")
+  letterTone   String    @default("direct")
+  letterLength String    @default("short")
+  /// [{ claim, source, backed }]
+  letterProof  Json      @default("[]")
+  nextStep     String    @default("")
+  appliedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  ownerId      String
+  owner        User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  resumeId     String?
+  resume       Resume?   @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  edits        Edit[]
+
+  @@index([ownerId, stage])
+}
+
+/// One suggested rewrite of a line that exists word for word in the CV.
+model Edit {
+  id            String      @id @default(cuid())
+  /// The requirement this edit serves, e.g. "Performance".
+  tag           String
+  before        String
+  after         String
+  /// Points added to the match score when accepted.
+  gain          Int         @default(0)
+  status        EditStatus  @default(PENDING)
+  position      Int         @default(0)
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+}
