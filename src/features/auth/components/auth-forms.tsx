@@ -36,7 +36,16 @@ export function LoginForm({ from }: { from?: string }) {
   function onSubmit(values: LoginInput) {
     setFormError(null);
     startTransition(async () => {
-      const result = await login(values, from);
+      let result;
+      try {
+        result = await login(values, from);
+      } catch (error) {
+        if (isRedirect(error)) throw error;
+        setFormError(
+          "Something went wrong on our side. Try again in a minute.",
+        );
+        return;
+      }
       // On success the action redirects, so only failures return here.
       if (result && !result.ok) {
         setFormError(result.error);
@@ -92,7 +101,16 @@ export function SignupForm() {
   function onSubmit(values: SignupInput) {
     setFormError(null);
     startTransition(async () => {
-      const result = await signup(values);
+      let result;
+      try {
+        result = await signup(values);
+      } catch (error) {
+        if (isRedirect(error)) throw error;
+        setFormError(
+          "Something went wrong on our side. Try again in a minute.",
+        );
+        return;
+      }
       if (result && !result.ok) {
         setFormError(result.error);
         applyFieldErrors(form.setError, result.fieldErrors);
